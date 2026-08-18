@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>🎹 템포 체이서: 음악 빠르기 말 대소동</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@400;600;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Pretendard', sans-serif;
+            background: radial-gradient(circle at center, #1e1b4b 0%, #0f0b29 100%);
+            touch-action: manipulation;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+        /* 태블릿 최적화 낱말 카드 (한글 약 20-21pt 크기) */
+        .word-bubble {
+            position: absolute;
+            font-size: 28px !important; /* 약 21pt */
+            font-weight: 800;
+            padding: 12px 28px !important;
+            border-radius: 9999px !important;
+            background-color: rgba(30, 41, 59, 0.92);
+            border: 2px solid #334155;
+            color: #f8fafc;
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.4);
+            white-space: nowrap;
+            will-change: transform, left, top;
+            cursor: pointer;
+            transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease;
+        }
+
+        /* ⚠️ 중요: 호버 시 정답/오답 구분이 불가능하도록 외곽선 및 배경색을 통일 */
+        .word-bubble:hover {
+            border-color: #06b6d4 !important; /* cyan-500 */
+            background-color: rgba(51, 65, 85, 0.95) !important; /* slate-700 */
+            color: #ffffff !important;
+        }
+
+        .word-bubble:active {
+            transform: scale(0.92);
+        }
+
+        /* 정답 터치 시 */
+        .word-bubble.correct-pop {
+            background-color: #10b981 !important; /* emerald-500 */
+            border-color: #34d399 !important;
+            color: #022c22 !important;
+            box-shadow: 0 0 20px rgba(16, 185, 129, 0.8);
+            pointer-events: none;
+        }
+
+        /* 오답 터치 시 흔들림 */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-8px); }
+            40%, 80% { transform: translateX(8px); }
+        }
+        .shake-animation {
+            animation: shake 0.35s ease-in-out;
+            background-color: #e11d48 !important; /* rose-600 */
+            border-color: #fda4af !important;
+            color: #ffffff !important;
+        }
+    </style>
+</head>
+<body class="min-h-screen text-slate-100 flex items-center justify-center p-3 md:p-6 overflow-hidden selection:bg-cyan-500 selection:text-white">
+
+    <div id="game-container" class="relative w-full max-w-6xl h-[92vh] bg-slate-900/90 border border-slate-700/50 backdrop-blur-xl rounded-3xl shadow-2xl p-4 md:p-8 flex flex-col justify-between overflow-hidden">
+        
+        <!-- 토스트 메시지 -->
+        <div id="custom-toast" class="absolute top-6 left-1/2 -translate-x-1/2 bg-rose-600 text-white px-6 py-3 rounded-full shadow-2xl font-extrabold flex items-center gap-2 transform -translate-y-24 opacity-0 transition-all duration-300 z-50 text-lg">
+            <i class="fa-solid fa-circle-exclamation"></i>
+            <span id="toast-message">닉네임을 입력해 주세요!</span>
+        </div>
+
+        <!-- 1. 시작 및 닉네임 입력 화면 -->
+        <div id="screen-welcome" class="flex-1 flex flex-col justify-center items-center text-center space-y-6 py-4">
+            <div class="space-y-3 max-w-2xl">
+                <div class="inline-flex items-center justify-center p-5 bg-gradient-to-br from-cyan-500 to-blue-600 rounded-3xl shadow-xl shadow-cyan-500/20 mb-2">
+                    <i class="fa-solid fa-music text-5xl text-white"></i>
+                </div>
+                <h1 class="text-4xl md:text-6xl font-black tracking-tight bg-gradient-to-r from-cyan-400 via-blue-400 to-indigo-400 bg-clip-text text-transparent">
+                    템포 체이서!
+                </h1>
+                <p class="text-lg md:text-xl text-slate-300 font-semibold">
+                    화면 위를 사방으로 날아다니는 진짜 음악 빠르기 말을 터치하세요!
+                </p>
+            </div>
+
+            <!-- 안내 가이드 -->
+            <div class="bg-slate-800/70 rounded-2xl border border-slate-700/60 p-5 text-left text-base md:text-lg space-y-2.5 text-slate-300 max-w-2xl w-full">
+                <div class="font-bold text-cyan-400 flex items-center gap-2 text-lg md:text-xl mb-1">
+                    <i class="fa-solid fa-circle-info"></i> 게임 설명
+                </div>
+                <p>1. 스테이지마다 제시되는 <span class="text-yellow-400 font-bold">&lt;보기&gt; 빠르기 뜻</span>을 확인하세요.</p>
+                <p>2. 화면 가득 상하좌우 및 지그재그로 움직이는 단어들 중 <span class="text-cyan-400 font-bold">진짜 음악 용어</span>만 정확히 골라내세요.</p>
+                <p>3. <span class="text-rose-400 font-semibold">'알래고뤠', '모데못해', '못하겠쥬?'</span> 같은 웃긴 가짜 단어에 속지 마세요!</p>
+            </div>
+
+            <!-- 닉네임 입력 서식 -->
+            <div class="space-y-4 max-w-md w-full">
+                <div class="text-left">
+                    <label for="input-nickname" class="block text-sm font-bold uppercase tracking-wider text-slate-400 mb-2 ml-1">러너 닉네임</label>
+                    <input type="text" id="input-nickname" placeholder="연주자의 닉네임 (최대 8자)" 
+                        class="w-full px-5 py-4 bg-slate-800 border-2 border-slate-700 rounded-2xl text-white text-xl placeholder-slate-500 focus:outline-none focus:border-cyan-500 font-bold text-center"
+                        maxlength="8" />
+                </div>
+
+                <button onclick="handleStartGame()" class="w-full bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xl py-4 px-6 rounded-2xl shadow-lg shadow-cyan-500/25 active:scale-95 transition-all flex items-center justify-center gap-3">
+                    음악의 세계로 출발 <i class="fa-solid fa-circle-chevron-right"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- 2. 실제 게임 플레이 화면 -->
+        <div id="screen-play" class="hidden flex-1 flex flex-col justify-between space-y-4">
+            <!-- 상단 상태 보드 -->
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <div class="flex items-center gap-4">
+                    <span class="px-4 py-1.5 bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 rounded-xl text-lg font-black uppercase">
+                        Stage <span id="label-stage">1</span>/5
+                    </span>
+                    <span class="text-slate-300 text-base md:text-lg font-bold">
+                        누적 점수: <span id="label-total-score" class="text-yellow-400 font-black">0</span>점
+                    </span>
+                </div>
+                <div class="flex items-center gap-2 text-rose-400 font-black text-2xl md:text-3xl">
+                    <i class="fa-solid fa-clock animate-pulse"></i>
+                    <span id="label-timer" class="w-16 text-right tabular-nums">15.0</span>s
+                </div>
+            </div>
+
+            <!-- 중앙 <보기> 안내 패널 -->
+            <div class="bg-gradient-to-r from-cyan-950/50 via-slate-800/80 to-cyan-950/50 border-2 border-cyan-500/40 rounded-2xl p-4 text-center">
+                <div class="text-slate-400 text-xs md:text-sm font-bold uppercase tracking-widest mb-1">&lt; 보기 &gt;</div>
+                <h2 class="text-2xl md:text-4xl font-black text-white mb-1">
+                    "<span id="label-target-meaning" class="text-cyan-400">보통 빠르기</span>"
+                </h2>
+                <p class="text-base md:text-lg text-slate-300">
+                    <span id="label-target-word" class="text-yellow-400 font-bold">모데라토</span>를 모두 터치하세요! (숨은 정답: <span id="label-target-count" class="text-cyan-400 font-bold">?</span>개)
+                </p>
+                <!-- 달성 현황 노드 -->
+                <div class="mt-2 flex items-center justify-center gap-2">
+                    <span class="text-xs md:text-sm text-slate-400 font-bold">획득 현황:</span>
+                    <div id="target-progress-indicators" class="flex items-center gap-2"></div>
+                </div>
+            </div>
+
+            <!-- 단어가 자유롭게 이동하는 무대 영역 -->
+            <div id="game-stage" class="relative flex-1 w-full bg-slate-950/90 border-2 border-slate-800 rounded-2xl overflow-hidden shadow-inner cursor-crosshair">
+                <!-- 가상 음악 오선지 배경라인 -->
+                <div class="absolute inset-0 flex flex-col justify-between py-10 opacity-5 pointer-events-none">
+                    <hr class="border-white"><hr class="border-white"><hr class="border-white"><hr class="border-white"><hr class="border-white">
+                </div>
+            </div>
+
+            <!-- 하단 콤보 보드 -->
+            <div class="flex items-center justify-between text-sm md:text-base text-slate-400 font-semibold px-2">
+                <span><i class="fa-solid fa-wand-magic-sparkles text-cyan-400 mr-1.5"></i>상하, 좌우, 지그재그로 움직이는 단어를 찾으세요!</span>
+                <span id="label-combo-chain" class="hidden text-amber-400 font-black text-lg"><span id="val-combo">0</span> COMBO 🔥</span>
+            </div>
+        </div>
+
+        <!-- 3. 결과 및 명예의 전당 화면 -->
+        <div id="screen-result" class="hidden flex-1 flex flex-col justify-center items-center text-center space-y-6 py-4">
+            <div class="space-y-2">
+                <div class="inline-flex items-center justify-center w-20 h-20 bg-amber-500/20 text-amber-400 border border-amber-500/30 rounded-full mb-1">
+                    <i class="fa-solid fa-trophy text-4xl animate-bounce"></i>
+                </div>
+                <h1 class="text-3xl md:text-5xl font-black text-white">모든 공연 종료!</h1>
+                <p class="text-lg text-slate-300"><span id="val-end-nickname" class="text-cyan-400 font-bold">-</span> 님의 최종 성적표</p>
+            </div>
+
+            <!-- 성적 요약 카드 -->
+            <div class="grid grid-cols-2 gap-6 max-w-xl w-full">
+                <div class="bg-slate-800/60 border border-slate-700/50 rounded-2xl p-5">
+                    <div class="text-slate-400 text-sm md:text-base font-bold mb-1">최종 점수</div>
+                    <div class="text-4xl md:text-5xl font-black text-amber-400"><span id="val-final-score">0</span>점</div>
+                </div>
+                <div class="bg-slate-800/60 border border-slate-700/50 rounded-2xl p-5">
+                    <div class="text-slate-400 text-sm md:text-base font-bold mb-1">찾은 정답 수</div>
+                    <div class="text-4xl md:text-5xl font-black text-cyan-400"><span id="val-final-correct">0</span>개</div>
+                </div>
+            </div>
+
+            <!-- 실시간 명예의 전당 -->
+            <div class="bg-slate-800/50 border border-slate-700/60 rounded-2xl p-6 text-left max-w-xl w-full">
+                <h3 class="text-lg font-black text-slate-200 uppercase tracking-widest flex items-center gap-2 mb-4">
+                    <i class="fa-solid fa-medal text-amber-500"></i> 명예의 전당 (Top 3)
+                </h3>
+                <div id="leaderboard-list" class="space-y-3"></div>
+            </div>
+
+            <button onclick="handleRestartGame()" class="max-w-xl w-full bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black py-4 px-6 rounded-2xl shadow-xl transition-all active:scale-95 text-xl flex items-center justify-center gap-2">
+                <i class="fa-solid fa-rotate-right"></i> 다시 도전하기
+            </button>
+        </div>
+
+    </div>
+
+    <script>
+        /* ==============================================
+         * 1. 스테이지 데이터 및 글로벌 상태
+         * ============================================== */
+        const STAGE_DATA = [
+            {
+                name: "안단테",
+                meaning: "느리게",
+                realWord: "안단테",
+                baseSpeed: 1.2,
+                fakes: ["안단디", "안단티", "안경테", "안다치게", "안단테로", "안단테농", "안다시마", "안단다"]
+            },
+            {
+                name: "안단티노",
+                meaning: "조금 느리게",
+                realWord: "안단티노",
+                baseSpeed: 1.8,
+                fakes: ["안단티뇨", "안단티모", "안단티코", "안단튀노", "안단티골", "안단티니", "안단단티"]
+            },
+            {
+                name: "모데라토",
+                meaning: "보통 빠르기",
+                realWord: "모데라토",
+                baseSpeed: 2.5,
+                fakes: ["모데라도", "모데라디", "모데라티", "모르겠지", "모데못해", "모델하토", "못하겠쥬?", "모데나치즈"]
+            },
+            {
+                name: "알레그레토",
+                meaning: "조금 빠르게",
+                realWord: "알레그레토",
+                baseSpeed: 3.4,
+                fakes: ["알레그레토스", "알레그레", "알레레토", "알레기토", "알레그물", "알레그레토끼", "알레그렝", "알레르기토"]
+            },
+            {
+                name: "알레그로",
+                meaning: "빠르게",
+                realWord: "알레그로",
+                baseSpeed: 4.6,
+                fakes: ["알래고뤠", "알레그라탕", "알레그럼", "알레레오", "알레그릴", "알레그리", "알레그무", "알레꼴랑"]
+            }
+        ];
+
+        let state = {
+            currentScreen: "welcome",
+            nickname: "",
+            currentStageIdx: 0,
+            stageTotalCorrect: 0,
+            stageTargetCorrect: 0,
+            totalCorrectAnswers: 0,
+            score: 0,
+            timeLeft: 15.0,
+            combo: 0,
+            activeWords: [],
+            gameLoopId: null,
+            timerInterval: null
+        };
+
+        /* ==============================================
+         * 2. 사운드 이펙트 (Web Audio API)
+         * ============================================== */
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playTone(freq, type, duration) {
+            try {
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type || 'sine';
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch(e) {}
+        }
+
+        function playSoundSuccess() {
+            playTone(587.33, 'triangle', 0.1);
+            setTimeout(() => playTone(880, 'triangle', 0.15), 80);
+        }
+
+        function playSoundFail() {
+            playTone(180, 'sawtooth', 0.25);
+        }
+
+        function playSoundStageClear() {
+            playTone(523.25, 'sine', 0.1);
+            setTimeout(() => playTone(659.25, 'sine', 0.1), 80);
+            setTimeout(() => playTone(783.99, 'sine', 0.1), 160);
+            setTimeout(() => playTone(1046.50, 'sine', 0.3), 240);
+        }
+
+        /* ==============================================
+         * 3. UI 내비게이션
+         * ============================================== */
+        function switchScreen(screenName) {
+            state.currentScreen = screenName;
+            document.getElementById("screen-welcome").classList.add("hidden");
+            document.getElementById("screen-play").classList.add("hidden");
+            document.getElementById("screen-result").classList.add("hidden");
+
+            if (screenName === "welcome") document.getElementById("screen-welcome").classList.remove("hidden");
+            else if (screenName === "play") document.getElementById("screen-play").classList.remove("hidden");
+            else if (screenName === "result") document.getElementById("screen-result").classList.remove("hidden");
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById("custom-toast");
+            document.getElementById("toast-message").innerText = message;
+            toast.classList.remove("-translate-y-24", "opacity-0");
+            toast.classList.add("translate-y-0", "opacity-100");
+            setTimeout(() => {
+                toast.classList.remove("translate-y-0", "opacity-100");
+                toast.classList.add("-translate-y-24", "opacity-0");
+            }, 2200);
+        }
+
+        /* ==============================================
+         * 4. 게임 엔진 및 물치 이동 로직
+         * ============================================== */
+        function handleStartGame() {
+            const nickInput = document.getElementById("input-nickname").value.trim();
+            if (!nickInput) {
+                showToast("음악가의 이름을 8자 이내로 입력해 주세요!");
+                playSoundFail();
+                return;
+            }
+            state.nickname = nickInput;
+            state.currentStageIdx = 0;
+            state.totalCorrectAnswers = 0;
+            state.score = 0;
+            state.combo = 0;
+            
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+
+            switchScreen("play");
+            startStage();
+        }
+
+        function startStage() {
+            clearInterval(state.timerInterval);
+            cancelAnimationFrame(state.gameLoopId);
+            state.activeWords = [];
+            state.stageTotalCorrect = 0;
+            state.timeLeft = 15.0;
+            state.stageTargetCorrect = Math.floor(Math.random() * 3) + 2; // 2~4개 무작위 정답
+
+            const stageInfo = STAGE_DATA[state.currentStageIdx];
+            
+            document.getElementById("label-stage").innerText = state.currentStageIdx + 1;
+            document.getElementById("label-total-score").innerText = state.score;
+            document.getElementById("label-target-meaning").innerText = stageInfo.meaning;
+            document.getElementById("label-target-word").innerText = stageInfo.realWord;
+            document.getElementById("label-target-count").innerText = state.stageTargetCorrect;
+            document.getElementById("label-timer").innerText = state.timeLeft.toFixed(1);
+            
+            buildProgressIndicators();
+            generateStageWords(stageInfo);
+
+            state.timerInterval = setInterval(() => {
+                state.timeLeft -= 0.1;
+                if (state.timeLeft <= 0) {
+                    state.timeLeft = 0;
+                    document.getElementById("label-timer").innerText = "0.0";
+                    clearInterval(state.timerInterval);
+                    playSoundFail();
+                    goToNextStage();
+                } else {
+                    document.getElementById("label-timer").innerText = state.timeLeft.toFixed(1);
+                }
+            }, 100);
+
+            state.gameLoopId = requestAnimationFrame(updateGamePhysics);
+        }
+
+        function buildProgressIndicators() {
+            const container = document.getElementById("target-progress-indicators");
+            container.innerHTML = "";
+            for (let i = 0; i < state.stageTargetCorrect; i++) {
+                const bubble = document.createElement("div");
+                bubble.id = `indicator-node-${i}`;
+                bubble.className = "w-4 h-4 rounded-full border-2 border-cyan-500/60 bg-slate-900 transition-all duration-300";
+                container.appendChild(bubble);
+            }
+        }
+
+        function generateStageWords(stageInfo) {
+            const stageArea = document.getElementById("game-stage");
+            stageArea.innerHTML = "";
+
+            let wordPool = [];
+
+            // 정답 단어 배치
+            for (let i = 0; i < state.stageTargetCorrect; i++) {
+                wordPool.push({ text: stageInfo.realWord, isCorrect: true });
+            }
+
+            // 오답 단어 배치 (11개)
+            const fakeCount = 11;
+            for (let i = 0; i < fakeCount; i++) {
+                const randomFake = stageInfo.fakes[Math.floor(Math.random() * stageInfo.fakes.length)];
+                wordPool.push({ text: randomFake, isCorrect: false });
+            }
+
+            wordPool.sort(() => Math.random() - 0.5);
+
+            wordPool.forEach((wordItem) => {
+                const bubble = document.createElement("button");
+                bubble.innerText = wordItem.text;
+                
+                // 정답/오답 모두 호버 시 동일한 스타일을 갖도록 통일된 클래스 적용
+                bubble.className = "word-bubble";
+
+                stageArea.appendChild(bubble);
+                
+                const rect = bubble.getBoundingClientRect();
+                const parentRect = stageArea.getBoundingClientRect();
+                
+                const bubbleWidth = rect.width || 160;
+                const bubbleHeight = rect.height || 65;
+                const containerWidth = parentRect.width || 900;
+                const containerHeight = parentRect.height || 500;
+                
+                // 사방 무작위 좌표 생성
+                const posX = Math.random() * (containerWidth - bubbleWidth - 30) + 15;
+                const posY = Math.random() * (containerHeight - bubbleHeight - 30) + 15;
+
+                bubble.style.left = `${posX}px`;
+                bubble.style.top = `${posY}px`;
+
+                // 이동 타입: 0=기본 사방 튕기기, 1=가로 방향 지그재그, 2=세로 방향 지그재그
+                const moveType = Math.floor(Math.random() * 3);
+                
+                let velX = (Math.random() - 0.5) * 2.2 * stageInfo.baseSpeed;
+                let velY = (Math.random() - 0.5) * 2.2 * stageInfo.baseSpeed;
+
+                if (Math.abs(velX) < 0.6) velX = velX < 0 ? -1.0 : 1.0;
+                if (Math.abs(velY) < 0.6) velY = velY < 0 ? -1.0 : 1.0;
+
+                bubble.onclick = (e) => handleWordClick(e, wordItem.isCorrect, bubble);
+
+                state.activeWords.push({
+                    element: bubble,
+                    width: bubbleWidth,
+                    height: bubbleHeight,
+                    x: posX,
+                    y: posY,
+                    vx: velX,
+                    vy: velY,
+                    moveType: moveType,
+                    angle: Math.random() * Math.PI * 2,
+                    angleSpeed: 0.04 + Math.random() * 0.08,
+                    amplitude: 1.8 + Math.random() * 2.5,
+                    isCorrect: wordItem.isCorrect,
+                    clicked: false
+                });
+            });
+        }
+
+        function handleWordClick(e, isCorrect, element) {
+            e.preventDefault();
+            
+            const foundDataIdx = state.activeWords.findIndex(w => w.element === element);
+            if (foundDataIdx === -1 || state.activeWords[foundDataIdx].clicked) return;
+
+            const wordObj = state.activeWords[foundDataIdx];
+
+            if (isCorrect) {
+                wordObj.clicked = true;
+                playSoundSuccess();
+
+                state.combo++;
+                const comboContainer = document.getElementById("label-combo-chain");
+                if (state.combo >= 2) {
+                    comboContainer.classList.remove("hidden");
+                    document.getElementById("val-combo").innerText = state.combo;
+                }
+
+                const scoreAdded = 100 + (state.combo * 10);
+                state.score += scoreAdded;
+                document.getElementById("label-total-score").innerText = state.score;
+
+                const currentIndicatorIdx = state.stageTotalCorrect;
+                state.stageTotalCorrect++;
+                state.totalCorrectAnswers++;
+
+                const node = document.getElementById(`indicator-node-${currentIndicatorIdx}`);
+                if (node) {
+                    node.classList.remove("border-cyan-500/60", "bg-slate-900");
+                    node.classList.add("bg-gradient-to-br", "from-cyan-400", "to-blue-500", "border-transparent", "scale-125", "shadow-[0_0_12px_rgba(6,182,212,0.9)]");
+                }
+
+                element.classList.add("correct-pop");
+                
+                setTimeout(() => {
+                    element.style.opacity = "0";
+                    setTimeout(() => { try { element.remove(); } catch(err){} }, 100);
+                }, 200);
+
+                if (state.stageTotalCorrect >= state.stageTargetCorrect) {
+                    const timeBonus = Math.max(0, Math.floor(state.timeLeft * 50));
+                    state.score += timeBonus;
+                    playSoundStageClear();
+                    showToast(`스테이지 클리어! 보너스 +${timeBonus}점`);
+                    setTimeout(() => { goToNextStage(); }, 700);
+                }
+
+            } else {
+                playSoundFail();
+                state.combo = 0; 
+                document.getElementById("label-combo-chain").classList.add("hidden");
+
+                state.score = Math.max(0, state.score - 30);
+                document.getElementById("label-total-score").innerText = state.score;
+
+                element.classList.add("shake-animation");
+                setTimeout(() => { element.classList.remove("shake-animation"); }, 400);
+
+                state.timeLeft = Math.max(0, state.timeLeft - 1.5);
+                document.getElementById("label-timer").innerText = state.timeLeft.toFixed(1);
+            }
+        }
+
+        function updateGamePhysics() {
+            if (state.currentScreen !== "play") return;
+
+            const stageArea = document.getElementById("game-stage");
+            if (!stageArea) return;
+
+            const stageW = stageArea.clientWidth;
+            const stageH = stageArea.clientHeight;
+
+            state.activeWords.forEach((word) => {
+                if (word.clicked) return; 
+
+                // 기본 상하좌우 선형 이동
+                word.x += word.vx;
+                word.y += word.vy;
+
+                // 지그재그(파동) 움직임 연산
+                if (word.moveType === 1) { // 가로 이동 시 세로 파동
+                    word.angle += word.angleSpeed;
+                    word.y += Math.sin(word.angle) * word.amplitude;
+                } else if (word.moveType === 2) { // 세로 이동 시 가로 파동
+                    word.angle += word.angleSpeed;
+                    word.x += Math.cos(word.angle) * word.amplitude;
+                }
+
+                // 벽 충돌 반사
+                if (word.x <= 2) {
+                    word.x = 2;
+                    word.vx = Math.abs(word.vx);
+                } else if (word.x >= stageW - word.width - 2) {
+                    word.x = stageW - word.width - 2;
+                    word.vx = -Math.abs(word.vx);
+                }
+
+                if (word.y <= 2) {
+                    word.y = 2;
+                    word.vy = Math.abs(word.vy);
+                } else if (word.y >= stageH - word.height - 2) {
+                    word.y = stageH - word.height - 2;
+                    word.vy = -Math.abs(word.vy);
+                }
+
+                word.element.style.left = `${word.x}px`;
+                word.element.style.top = `${word.y}px`;
+            });
+
+            state.gameLoopId = requestAnimationFrame(updateGamePhysics);
+        }
+
+        function goToNextStage() {
+            state.currentStageIdx++;
+            if (state.currentStageIdx < STAGE_DATA.length) {
+                startStage();
+            } else {
+                gameOver();
+            }
+        }
+
+        function gameOver() {
+            clearInterval(state.timerInterval);
+            cancelAnimationFrame(state.gameLoopId);
+            updateLeaderboardAndShow();
+            switchScreen("result");
+        }
+
+        function updateLeaderboardAndShow() {
+            document.getElementById("val-end-nickname").innerText = state.nickname;
+            document.getElementById("val-final-score").innerText = state.score;
+            document.getElementById("val-final-correct").innerText = state.totalCorrectAnswers;
+
+            let records = [];
+            try {
+                const stored = localStorage.getItem("tempo_chaser_rankings");
+                if (stored) records = JSON.parse(stored);
+            } catch (err) {}
+
+            if (records.length === 0) {
+                records = [
+                    { name: "모차르트", score: 1800, date: "1782-01-01" },
+                    { name: "베토벤", score: 1350, date: "1808-12-22" },
+                    { name: "하이든", score: 850, date: "1791-03-11" }
+                ];
+            }
+
+            const today = new Date().toISOString().split('T')[0];
+            records.push({ name: state.nickname, score: state.score, date: today });
+            records.sort((a, b) => b.score - a.score);
+            const top3 = records.slice(0, 3);
+
+            try {
+                localStorage.setItem("tempo_chaser_rankings", JSON.stringify(top3));
+            } catch (err) {}
+
+            const leaderboardContainer = document.getElementById("leaderboard-list");
+            leaderboardContainer.innerHTML = "";
+
+            top3.forEach((item, index) => {
+                const rankCard = document.createElement("div");
+                let cardStyle = "flex items-center justify-between p-3.5 rounded-xl border text-base ";
+                let medalIcon = "";
+                let nameHighlight = "font-semibold text-slate-200";
+
+                if (index === 0) {
+                    cardStyle += "bg-amber-500/10 border-amber-500/30";
+                    medalIcon = `<span class="text-amber-400 font-black mr-2"><i class="fa-solid fa-crown mr-1"></i>1st</span>`;
+                    nameHighlight = "font-black text-amber-300 text-lg";
+                } else if (index === 1) {
+                    cardStyle += "bg-slate-400/10 border-slate-400/20";
+                    medalIcon = `<span class="text-slate-300 font-bold mr-2"><i class="fa-solid fa-medal mr-1"></i>2nd</span>`;
+                } else {
+                    cardStyle += "bg-amber-700/10 border-amber-700/20";
+                    medalIcon = `<span class="text-amber-600 font-bold mr-2"><i class="fa-solid fa-medal mr-1"></i>3rd</span>`;
+                }
+
+                rankCard.className = cardStyle;
+                rankCard.innerHTML = `
+                    <div class="flex items-center">
+                        ${medalIcon}
+                        <span class="${nameHighlight}">${escapeHtml(item.name)}</span>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-xs text-slate-500 mr-2">${item.date}</span>
+                        <span class="font-black text-cyan-400 text-lg">${item.score}점</span>
+                    </div>
+                `;
+                leaderboardContainer.appendChild(rankCard);
+            });
+        }
+
+        function escapeHtml(str) {
+            return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+        }
+
+        function handleRestartGame() {
+            state.currentStageIdx = 0;
+            state.score = 0;
+            state.totalCorrectAnswers = 0;
+            switchScreen("welcome");
+        }
+    </script>
+</body>
+</html>
